@@ -1,0 +1,13 @@
+portal.dev-staging.api.example.com
+webmaster.dev.example.com
+c-panel.stage.example.com
+dev-panel.stage.example.com
+jenkins.app.example.com
+api.stage.example.com
+grafana.stage.example.com
+dev.iiot.example.com
+api.iiot.example.com
+services.ciam.example.com
+login.ciam.example.com
+vpn.corp.example.com
+gateway.corp.example.com

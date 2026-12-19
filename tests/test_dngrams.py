@@ -1,0 +1,106 @@
+import io
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+from dngrams import cli
+
+
+class ParsingTests(unittest.TestCase):
+    def test_tokenize_default_and_multi_delimiter(self):
+        self.assertEqual(cli.tokenize("portal.dev-staging.api", ["."]),
+                         ["portal", "dev-staging", "api"])
+        self.assertEqual(cli.tokenize("dev-staging", [".", "-"]),
+                         ["dev", "staging"])
+        self.assertEqual(cli.tokenize("", ["."]), [])
+
+    def test_registered_root_fallback_no_suffixes(self):
+        # defensive fallback when no suffix data: assume single-label TLD
+        self.assertEqual(cli.registered_root("a.b.example.com"), "example.com")
+
+    def test_registered_root_public_suffix(self):
+        sfx, md = cli.DEFAULT_SUFFIXES, cli.DEFAULT_MAX_DEPTH
+        self.assertIsNotNone(sfx, "baked suffixes should load")
+        self.assertEqual(cli.registered_root("www.bbc.co.uk", sfx, md),
+                         "bbc.co.uk")
+        self.assertEqual(cli.registered_root("shop.foo.com.br", sfx, md),
+                         "foo.com.br")
+        # .abb is a TLD but must not swallow x.abb.com
+        self.assertEqual(cli.registered_root("x.abb.com", sfx, md), "abb.com")
+
+
+class RootsTests(unittest.TestCase):
+    def _write(self, text):
+        fd, path = tempfile.mkstemp(suffix=".txt")
+        os.close(fd)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        self.addCleanup(os.remove, path)
+        return path
+
+    def test_load_roots_plain_list(self):
+        # one host per line; '*.' stripped; blanks and '#' comments ignored
+        path = self._write("*.stratus.abb.com\nabb.com\n\n# a comment\n")
+        roots, md = cli.load_roots(path)
+        self.assertEqual(roots, {("stratus", "abb", "com"), ("abb", "com")})
+        self.assertEqual(md, 3)
+
+    def test_apex_longest_match_and_left(self):
+        roots = {("abb", "com"), ("stratus", "abb", "com")}
+        md = 3
+        self.assertEqual(cli.apex_root("app46.stratus.abb.com", roots, md),
+                         "stratus.abb.com")
+        self.assertEqual(cli.apex_root("sgportal.abb.com", roots, md),
+                         "abb.com")
+        self.assertEqual(
+            cli.left_of_root("app46.stratus.abb.com", "stratus.abb.com"),
+            "app46")
+        self.assertEqual(cli.left_of_root("stratus.abb.com", "stratus.abb.com"),
+                         "")
+
+
+class EndToEndTests(unittest.TestCase):
+    SPEC = (
+        "portal.dev-staging.api.example.com\n"
+        "webmaster.dev.example.com\n"
+        "c-panel.stage.example.com\n"
+        "dev-panel.stage.example.com\n"
+        "jenkins.app.example.com\n"
+    )
+
+    def _write(self, text):
+        fd, path = tempfile.mkstemp(suffix=".txt")
+        os.close(fd)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        self.addCleanup(os.remove, path)
+        return path
+
+    def _run(self, argv):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.main(argv)
+        return buf.getvalue().splitlines()
+
+    def test_ngram_learns_production(self):
+        path = self._write(self.SPEC)
+        lines = self._run(["ngram", "-dl", path, "-g", "1",
+                           "-pt", "0.5", "-p"])
+        # (dev-staging,) -> portal is a certain production
+        self.assertIn("portal.dev-staging.example.com,1.0", lines)
+        # contested context stage -> {c-panel, dev-panel} each at 0.5
+        self.assertIn("c-panel.stage.example.com,0.5", lines)
+        self.assertIn("dev-panel.stage.example.com,0.5", lines)
+
+    def test_freq_picks_busiest_zone(self):
+        path = self._write(self.SPEC)
+        lines = self._run(["freq", "-dl", path, "-tn", "1"])
+        # stage.example.com is the busiest zone (2 hosts beneath it)
+        self.assertTrue(all(l.endswith(".stage.example.com") for l in lines))
+        self.assertIn("api.stage.example.com", lines)
+        self.assertIn("jenkins.stage.example.com", lines)
+
+
+if __name__ == "__main__":
+    unittest.main()

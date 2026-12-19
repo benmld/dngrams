@@ -1,0 +1,7 @@
+# In-scope roots / wildcard apexes (one per line; leading '*.' optional).
+# Each matching root is parsed off like a TLD, so everything to its left
+# becomes the material dngrams learns from and guesses.
+*.stage.example.com
+*.iiot.example.com
+*.ciam.example.com
+*.example.com

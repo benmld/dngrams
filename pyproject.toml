@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dngrams"
+version = "0.1.0"
+description = "Find more DNS records using ngrams and zone frequencies."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "benmld", email = "benmld@users.noreply.github.com" }]
+keywords = [
+    "dns", "subdomain", "enumeration", "bruteforce", "recon",
+    "bug-bounty", "wordlist", "ngram", "security",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Security",
+    "Topic :: Internet :: Name Service (DNS)",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/benmld/dngrams"
+Repository = "https://github.com/benmld/dngrams"
+Issues = "https://github.com/benmld/dngrams/issues"
+
+[project.scripts]
+dngrams = "dngrams.cli:main"
+
+[tool.setuptools]
+packages = ["dngrams"]
