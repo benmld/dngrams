@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format is based on
   draw the vocabulary from the full corpus.
 
 ### Changed
+- `--top-zones` now accepts a rank range as well as a count: `A-B` fills the
+  zones ranked A through B inclusive (e.g. `20-30`), `A-` fills A through the
+  last, `-B`/`N` the busiest N, and `0` all. Plain `N` is unchanged.
 - `--top-zones` now defaults per mode: 10 for `freq`, all zones for `zones`
   (`0` still means all). `freq --zones` ignores it.
 

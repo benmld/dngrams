@@ -15,6 +15,17 @@ class ParsingTests(unittest.TestCase):
                          ["dev", "staging"])
         self.assertEqual(cli.tokenize("", ["."]), [])
 
+    def test_parse_top_zones(self):
+        self.assertEqual(cli.parse_top_zones("10"), (1, 10))
+        self.assertEqual(cli.parse_top_zones("20-30"), (20, 30))
+        self.assertEqual(cli.parse_top_zones("0"), (1, None))   # all
+        self.assertEqual(cli.parse_top_zones("5-"), (5, None))  # 5..end
+        self.assertEqual(cli.parse_top_zones("-8"), (1, 8))     # top 8
+        with self.assertRaises(Exception):
+            cli.parse_top_zones("20-x")
+        with self.assertRaises(Exception):
+            cli.parse_top_zones("30-20")                        # end < start
+
     def test_registered_root_fallback_no_suffixes(self):
         # defensive fallback when no suffix data: assume single-label TLD
         self.assertEqual(cli.registered_root("a.b.example.com"), "example.com")
@@ -108,6 +119,17 @@ class EndToEndTests(unittest.TestCase):
         self.assertTrue(all(l.endswith(".stage.example.com") for l in lines))
         self.assertIn("api.stage.example.com", lines)
         self.assertIn("jenkins.stage.example.com", lines)
+
+    def test_freq_top_zones_range(self):
+        # zones with distinct host counts: z3(3) > z2(2) > z1(1)
+        corpus = ("aa.z3.example.com\nbb.z3.example.com\ncc.z3.example.com\n"
+                  "aa.z2.example.com\nbb.z2.example.com\naa.z1.example.com\n")
+        path = self._write(corpus)
+        # pick rank 2 only -> just z2.example.com, skipping the busiest zone
+        lines = self._run(["freq", "-dl", path, "--top-zones", "2-2"])
+        self.assertTrue(lines)
+        self.assertTrue(all(l.endswith(".z2.example.com") for l in lines))
+        self.assertIn("aa.z2.example.com", lines)
 
     def test_zones_mode_emits_ranked_zones(self):
         path = self._write(self.SPEC)

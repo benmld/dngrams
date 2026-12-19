@@ -156,6 +156,39 @@ def load_zones(path):
     return zones
 
 
+def parse_top_zones(value):
+    """
+    Parse a --top-zones value into a 1-indexed, inclusive (start, end) rank
+    window over the host-count-ranked zone list. Accepts:
+      N      the busiest N zones (ranks 1..N); N=0 means all
+      A-B    ranks A through B inclusive
+      A-     ranks A through the last zone
+      -B     ranks 1 through B (same as B)
+    'end' is None meaning 'through the last zone'. Raises an argparse error on
+    malformed input so the CLI reports it cleanly.
+    """
+    s = str(value).strip()
+    try:
+        if s in ("", "0"):
+            return (1, None)
+        if "-" in s:
+            a, _, b = s.partition("-")
+            start = int(a) if a.strip() else 1
+            end = int(b) if b.strip() else None
+        else:
+            start, end = 1, int(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"invalid --top-zones value {value!r}: use N, A-B, A-, or -B")
+    if start < 1 or (end is not None and end < 1):
+        raise argparse.ArgumentTypeError(
+            "--top-zones ranks must be >= 1 (use 0 for all zones)")
+    if end is not None and end < start:
+        raise argparse.ArgumentTypeError(
+            f"--top-zones end ({end}) must be >= start ({start})")
+    return (start, end)
+
+
 def apex_root(fqdn, roots, max_depth):
     """Longest in-scope root that is a suffix of fqdn, returned as-is, else None."""
     labels = fqdn.split(".")
@@ -358,10 +391,9 @@ def run_zones(args, out=None, fqdns=None):
         return
 
     ranked = host_counts.most_common()
-    # zones mode lists ALL zones by default; --top-zones N caps it when given.
-    top_n = args.top_number
-    if top_n and top_n > 0:
-        ranked = ranked[:top_n]
+    # zones mode lists ALL zones by default; --top-zones caps/windows it.
+    start, end = (1, None) if args.top_number is None else args.top_number
+    ranked = ranked[start - 1:end]
 
     own = out is None
     if own:
@@ -398,11 +430,11 @@ def run_freq(args, out=None, fqdns=None):
     else:
         if not host_counts:
             return
-        # Rank zones by host count; keep only the top-N busiest (default 10).
+        # Rank zones by host count, then take the requested rank window
+        # (default: the busiest 10).
         ranked = host_counts.most_common()
-        top_n = 10 if args.top_number is None else args.top_number
-        if top_n and top_n > 0:      # 0 / negative -> keep all zones
-            ranked = ranked[:top_n]
+        start, end = (1, 10) if args.top_number is None else args.top_number
+        ranked = ranked[start - 1:end]
 
     if not ranked or not token_freq:
         return
@@ -505,9 +537,10 @@ def build_parser():
                         "e.g. from 'dngrams zones') instead of ranking zones "
                         "from the input; the wordlist still comes from -i")
     g.add_argument("--top-zones", "-tn", "--top-number", dest="top_number",
-                   type=int, default=None, metavar="N",
-                   help="fill only the N busiest zones, by host count "
-                        "(freq default: 10; zones default: all; use 0 for all)")
+                   type=parse_top_zones, default=None, metavar="N|A-B",
+                   help="which zones to fill, by host-count rank: N = busiest N; "
+                        "A-B = ranks A..B inclusive (e.g. 20-30); 0 = all "
+                        "(freq default: 10; zones default: all)")
     g.add_argument("--top-tokens", type=int, default=None, metavar="K",
                    help="use only the K most frequent labels as the wordlist "
                         "(default: all labels; total candidates ~= K x --top-zones)")

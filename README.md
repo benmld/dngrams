@@ -130,7 +130,9 @@ candidate:  portal.dev-staging.example.com
 
 Each zone is scored by how many input hosts live beneath it (its *host count*).
 The top `--top-zones` zones (default 10) are then expanded with the label
-wordlist, ordered most-frequent first:
+wordlist, ordered most-frequent first. `--top-zones` also accepts a rank range,
+so `--top-zones 20-30` fills only the zones ranked 20th–30th busiest (skipping
+the top 19):
 
 ```
 busiest zone: stage.example.com
@@ -224,7 +226,7 @@ remain valid as aliases (shown in parentheses).
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--zones FILE` | — | fill exactly the zones in FILE (one per line); wordlist still from `-i` |
-| `--top-zones` (`-tn`, `--top-number`) | `10` | fill only the N busiest zones (`0` = all) |
+| `--top-zones N\|A-B` (`-tn`) | `10` | fill the busiest N zones, or ranks A–B (e.g. `20-30`); `0` = all |
 | `--top-tokens` | all | cap wordlist to the K most frequent labels |
 | `--min-label-len` | `2` | drop labels shorter than N characters |
 | `--keep-numeric` | off | keep all-numeric / dashed-IPv4 labels |
@@ -233,7 +235,8 @@ remain valid as aliases (shown in parentheses).
 ### `zones` (emit the ranked zone list)
 
 Takes the common input/root/filter flags. Prints one zone per line, busiest
-first; `--top-zones N` caps it (default: all zones). `--no-filter` /
+first; `--top-zones` caps or windows it (`N` or `A-B`; default: all zones).
+`--no-filter` /
 `--keep-numeric` control whether zones with numeric / dashed-IPv4 labels are
 dropped as noise.
 
