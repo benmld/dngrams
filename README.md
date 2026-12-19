@@ -91,7 +91,7 @@ dngrams freq -i subs.txt | sort -u | dnsx   # resolve with your own tool
 ## How it works
 
 Every FQDN is split into a **root** (parsed off like a TLD apex) and a
-**subdomain part** (everything to its left). The subdomain part is tokenised on
+**subdomain part** (everything to its left). The subdomain part is tokenized on
 `.` by default.
 
 ```
@@ -111,10 +111,10 @@ deepest). The model counts, for every window of `N` tokens, which token appears
 immediately to its **left**:
 
 ```
-P(left_neighbour | window)
+P(left_neighbor | window)
 ```
 
-Candidates are then materialised from every learned production whose
+Candidates are then materialized from every learned production whose
 probability clears the threshold:
 
 ```
@@ -272,7 +272,7 @@ python -m unittest discover -s tests -v
 ## Responsible use
 
 `dngrams` only *generates* candidate names; it never queries DNS or touches any
-host. Only enumerate and test assets you are authorised to assess (e.g. targets
+host. Only enumerate and test assets you are authorized to assess (e.g. targets
 within a bug-bounty program's defined scope). See [DISCLAIMER.md](DISCLAIMER.md)
 for the full disclaimer and limitation of liability.
 
