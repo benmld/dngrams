@@ -270,7 +270,8 @@ python -m unittest discover -s tests -v
 
 `dngrams` only *generates* candidate names; it never queries DNS or touches any
 host. Only enumerate and test assets you are authorised to assess (e.g. targets
-within a bug-bounty program's defined scope).
+within a bug-bounty program's defined scope). See [DISCLAIMER.md](DISCLAIMER.md)
+for the full disclaimer and limitation of liability.
 
 ---
 
