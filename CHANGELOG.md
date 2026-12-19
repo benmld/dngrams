@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/) and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-19
+
+### Added
+- `zones` helper mode: emit the ranked zone list (busiest first, one per line)
+  for a corpus, so it can be saved, trimmed, and reused. Honors the input/root
+  and filter flags; `--top-zones N` caps it (default: all zones).
+- `freq --zones FILE`: fill exactly the zones listed in FILE instead of ranking
+  zones from the input, while the wordlist still comes from `-i`. This decouples
+  *where* to look (an explicit zone list) from *what* to try (labels learned
+  from any corpus) — e.g. target zones from a handful of interesting hosts, but
+  draw the vocabulary from the full corpus.
+
+### Changed
+- `--top-zones` now defaults per mode: 10 for `freq`, all zones for `zones`
+  (`0` still means all). `freq --zones` ignores it.
+
 ## [0.1.0] - 2026-11-22
 
 ### Added

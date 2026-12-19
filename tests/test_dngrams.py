@@ -46,6 +46,14 @@ class RootsTests(unittest.TestCase):
         self.assertEqual(roots, {("stratus", "abb", "com"), ("abb", "com")})
         self.assertEqual(md, 3)
 
+    def test_load_zones_plain_and_tsv(self):
+        # one zone per line; '#'/blank ignored; a trailing 'zone<TAB>count'
+        # field is tolerated; order preserved, duplicates dropped
+        path = self._write("a.example.com\n# note\n\nb.example.com\t5\n"
+                           "a.example.com\n")
+        self.assertEqual(cli.load_zones(path),
+                         ["a.example.com", "b.example.com"])
+
     def test_apex_longest_match_and_left(self):
         roots = {("abb", "com"), ("stratus", "abb", "com")}
         md = 3
@@ -100,6 +108,30 @@ class EndToEndTests(unittest.TestCase):
         self.assertTrue(all(l.endswith(".stage.example.com") for l in lines))
         self.assertIn("api.stage.example.com", lines)
         self.assertIn("jenkins.stage.example.com", lines)
+
+    def test_zones_mode_emits_ranked_zones(self):
+        path = self._write(self.SPEC)
+        lines = self._run(["zones", "-dl", path])
+        # busiest first; stage.example.com has 2 hosts, the rest have 1
+        self.assertEqual(lines[0], "stage.example.com")
+        self.assertEqual(set(lines), {
+            "stage.example.com", "app.example.com", "dev.example.com",
+            "api.example.com", "dev-staging.api.example.com"})
+
+    def test_freq_zones_decouples_vocabulary_from_targets(self):
+        path = self._write(self.SPEC)
+        # zones come from the file (one of them, brandnew, is not in the corpus
+        # at all); the wordlist still comes from -i
+        zpath = self._write("app.example.com\nbrandnew.example.com\n")
+        lines = self._run(["freq", "-dl", path, "--zones", zpath])
+        # every candidate sits under a zone named in the file, nothing else
+        self.assertTrue(all(l.endswith(".app.example.com")
+                            or l.endswith(".brandnew.example.com")
+                            for l in lines))
+        # 'portal' only ever appears under dev-staging/api in the corpus, yet it
+        # is applied to the file's zones -> vocabulary is global, not per-zone
+        self.assertIn("portal.brandnew.example.com", lines)
+        self.assertIn("jenkins.app.example.com", lines)
 
 
 if __name__ == "__main__":

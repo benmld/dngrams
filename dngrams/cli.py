@@ -6,7 +6,12 @@ Two generators:
          statistically likely labels to generate new candidates.
   freq   Build a wordlist from the tokens seen in the subdomain parts of the
          input (apex/TLD labels excluded; IP/numeric and other garbage
-         filtered), then fill the top-N busiest zones with it.
+         filtered), then fill the top-N busiest zones with it. 'freq --zones
+         FILE' instead fills exactly the zones in FILE.
+
+Plus a helper mode:
+  zones  Emit the ranked zone list for reuse with 'freq --zones', so the zones
+         to fill and the labels to try can come from different inputs.
 
 Name one generator to run only it; with no name, both run on default settings
 and their candidates are written to a single output.
@@ -128,6 +133,27 @@ def load_roots(path):
                 roots.add(labels)
                 max_depth = max(max_depth, len(labels))
     return roots, max_depth
+
+
+def load_zones(path):
+    """
+    Load target zones for `freq --zones`, from a plain list: one zone per line;
+    blank lines and '#' comments ignored. Only the first whitespace-separated
+    field is read, so a 'zone<TAB>count' line (as some tools emit) also works.
+    Order is preserved and duplicates are dropped. Returns a list of zones.
+    """
+    zones = []
+    seen = set()
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            zone = s.split()[0].lower().rstrip(".")
+            if zone and zone not in seen:
+                seen.add(zone)
+                zones.append(zone)
+    return zones
 
 
 def apex_root(fqdn, roots, max_depth):
@@ -281,52 +307,105 @@ def run_ngram(args, out=None, fqdns=None):
             out.close()
 
 
-# Mode: freq
-def run_freq(args, out=None, fqdns=None):
-    delimiters = args.delimiter or ["."]
-    top_n = args.top_number
-    root_of = make_root_resolver(args)
-
-    if fqdns is None:
-        fqdns = list(read_lines(args.domain_list))
-
-    # Count hosts per zone: for each FQDN, every ancestor zone that is deeper
-    # than the root gets +1 (it has this FQDN beneath it).
+# Shared: walk the input once, counting hosts-per-zone and label frequencies.
+def count_zones_and_tokens(fqdns, root_of, delimiters, do_filter, min_len,
+                           keep_numeric):
+    """
+    For each FQDN, split it into a root (parsed off like a TLD) and a subdomain
+    part. Return (host_counts, token_freq):
+      host_counts  Counter of zone -> number of input hosts beneath it. Every
+                   ancestor zone deeper than the root gets +1. For a wildcard
+                   scope root the apex itself counts (it is an enumeration
+                   target); for a registered root it is only a parsing boundary.
+      token_freq   Counter of wordlist label -> frequency. Tokens come from the
+                   SUBDOMAIN PART only (apex/TLD labels can never enter), and
+                   garbage (numeric/IP noise, non-LDH, too short) is dropped
+                   unless do_filter is False.
+    """
     host_counts = Counter()
     token_freq = Counter()
-    do_filter = not args.no_filter
-    min_len = args.min_label_len
-    keep_numeric = args.keep_numeric
-
     for fqdn in fqdns:
         labels = fqdn.split(".")
         root, is_apex = root_of(fqdn)
         root_len = len(root.split("."))
 
-        # Wordlist tokens come from the SUBDOMAIN PART only (everything left of
-        # the root), so apex/TLD labels like 'com' or the apex name itself can
-        # never enter the vocabulary. Garbage (numeric/IP noise, non-LDH, too
-        # short) is filtered unless --no-filter is given.
         for tok in tokenize(left_of_root(fqdn, root), delimiters):
             if do_filter and not freq_token_ok(tok, min_len, keep_numeric):
                 continue
             token_freq[tok] += 1
 
-        # Ancestor zones above the root. For a wildcard scope root the apex
-        # itself is an enumeration target (include it); for a registered root
-        # it is only a parsing boundary (stop one label above it).
         lowest = len(labels) - root_len + (1 if is_apex else 0)
         for start in range(1, lowest):
             zone = ".".join(labels[start:])
             host_counts[zone] += 1
+    return host_counts, token_freq
 
+
+# Mode: zones — emit the ranked zone list (busiest first), one per line, for
+# reuse with `freq --zones`. Garbage zone labels (numeric / dashed-IPv4) are
+# dropped unless --no-filter / --keep-numeric is given.
+def run_zones(args, out=None, fqdns=None):
+    delimiters = args.delimiter or ["."]
+    root_of = make_root_resolver(args)
+    if fqdns is None:
+        fqdns = list(read_lines(args.domain_list))
+
+    do_filter = not args.no_filter
+    host_counts, _ = count_zones_and_tokens(
+        fqdns, root_of, delimiters, do_filter, args.min_label_len,
+        args.keep_numeric)
     if not host_counts:
         return
 
-    # Rank zones by host count; keep only the top-N busiest.
     ranked = host_counts.most_common()
-    if top_n and top_n > 0:          # 0 / negative -> keep all zones
+    # zones mode lists ALL zones by default; --top-zones N caps it when given.
+    top_n = args.top_number
+    if top_n and top_n > 0:
         ranked = ranked[:top_n]
+
+    own = out is None
+    if own:
+        out = open_output(args.output)
+    try:
+        for zone, _count in ranked:
+            # Drop zones whose deepest label is garbage (IP/numeric noise).
+            if do_filter and not freq_token_ok(zone.split(".", 1)[0], 1,
+                                               args.keep_numeric):
+                continue
+            out.write(f"{zone}\n")
+    finally:
+        if own and args.output:
+            out.close()
+
+
+# Mode: freq
+def run_freq(args, out=None, fqdns=None):
+    delimiters = args.delimiter or ["."]
+    root_of = make_root_resolver(args)
+
+    if fqdns is None:
+        fqdns = list(read_lines(args.domain_list))
+
+    host_counts, token_freq = count_zones_and_tokens(
+        fqdns, root_of, delimiters, not args.no_filter, args.min_label_len,
+        args.keep_numeric)
+
+    if args.zones_file:
+        # Target zones come from the file; the wordlist still comes from -i.
+        # This decouples WHERE to look (explicit zones) from WHAT to try (the
+        # labels learned from the input).
+        ranked = [(z, 0) for z in load_zones(args.zones_file)]
+    else:
+        if not host_counts:
+            return
+        # Rank zones by host count; keep only the top-N busiest (default 10).
+        ranked = host_counts.most_common()
+        top_n = 10 if args.top_number is None else args.top_number
+        if top_n and top_n > 0:      # 0 / negative -> keep all zones
+            ranked = ranked[:top_n]
+
+    if not ranked or not token_freq:
+        return
 
     # Wordlist ordered by frequency (most common first); ties broken
     # alphabetically. --top-tokens keeps only the K most frequent (default: all).
@@ -340,7 +419,7 @@ def run_freq(args, out=None, fqdns=None):
         out = open_output(args.output)
     seen = set()
     try:
-        for zone, _deleg in ranked:
+        for zone, _count in ranked:
             for tok in tokens_ranked:
                 candidate = f"{tok}.{zone}"
                 if candidate in seen:
@@ -370,8 +449,14 @@ def build_parser():
             "         prepend statistically likely new labels; best for finding\n"
             "         siblings of deep, multi-label hosts.\n"
             "\n"
-            "Name one generator to run only it, or omit the name to run BOTH with\n"
-            "their default settings, writing all candidates to one output."
+            "helper mode:\n"
+            "  zones  Emit the ranked zone list (busiest first), one per line, so\n"
+            "         you can save/trim it and feed it back via 'freq --zones'.\n"
+            "         This decouples WHERE to look (an explicit zone list) from\n"
+            "         WHAT to try (the labels learned from -i).\n"
+            "\n"
+            "Name one generator to run only it, or omit the name to run BOTH freq\n"
+            "and ngram with their default settings into one output."
         ),
         epilog=(
             "examples:\n"
@@ -383,11 +468,17 @@ def build_parser():
             "\n"
             "  # pattern model only: condition on 2 context labels, keep p >= 0.3\n"
             "  dngrams ngram -i subs.txt -r roots.txt --context 2 --min-prob 0.3\n"
+            "\n"
+            "  # targeted workflow: derive zones from one list, fill them from another\n"
+            "  dngrams zones -i interesting.txt -r roots.txt > zones.txt\n"
+            "  dngrams freq  -i all_subs.txt   -r roots.txt --zones zones.txt\n"
         ),
     )
-    p.add_argument("mode", nargs="?", choices=["freq", "ngram"], default=None,
-                   metavar="[freq|ngram]",
-                   help="which generator to run; omit to run both on defaults")
+    p.add_argument("mode", nargs="?", choices=["freq", "ngram", "zones"],
+                   default=None, metavar="[freq|ngram|zones]",
+                   help="which generator to run; omit to run both freq and "
+                        "ngram on defaults. 'zones' just emits the ranked zone "
+                        "list for reuse with 'freq --zones'")
 
     common = p.add_argument_group("input / output")
     common.add_argument("-i", "--input", "-dl", "--domain-list",
@@ -409,10 +500,14 @@ def build_parser():
                              "instead of the built-in one")
 
     g = p.add_argument_group("freq generator (zone-fill)")
+    g.add_argument("--zones", dest="zones_file", default=None, metavar="FILE",
+                   help="fill exactly the zones listed in FILE (one per line, "
+                        "e.g. from 'dngrams zones') instead of ranking zones "
+                        "from the input; the wordlist still comes from -i")
     g.add_argument("--top-zones", "-tn", "--top-number", dest="top_number",
-                   type=int, default=10, metavar="N",
+                   type=int, default=None, metavar="N",
                    help="fill only the N busiest zones, by host count "
-                        "(default: 10; use 0 for all zones)")
+                        "(freq default: 10; zones default: all; use 0 for all)")
     g.add_argument("--top-tokens", type=int, default=None, metavar="K",
                    help="use only the K most frequent labels as the wordlist "
                         "(default: all labels; total candidates ~= K x --top-zones)")
@@ -447,6 +542,8 @@ def main(argv=None):
             run_ngram(args)
         elif args.mode == "freq":
             run_freq(args)
+        elif args.mode == "zones":
+            run_zones(args)
         else:
             # No mode: run BOTH on default settings into one output. Read the
             # input once so a stdin source feeds both generators.

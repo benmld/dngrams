@@ -26,6 +26,11 @@ tooling.
 Run one generator by naming it, or **omit the name to run both** with their
 default settings into a single output.
 
+There is also a **`zones`** helper mode that just emits the ranked zone list.
+Save/trim it and feed it back with `freq --zones` to **decouple the zones you
+fill from the labels you try** — e.g. take target zones from a handful of
+interesting hosts, but draw the wordlist from your full corpus.
+
 Root parsing is Public-Suffix-aware by default (a baked-in suffix list), and can
 be scoped to your own **roots** — a plain list of apex domains — so that each
 apex is parsed off like a TLD and only the part to its left is guessed.
@@ -64,6 +69,10 @@ dngrams ngram -i subs.txt -r roots.txt --context 1 --min-prob 0.5 -p
 
 # read from stdin
 cat subs.txt | dngrams freq
+
+# targeted workflow: zones from one list, wordlist from another
+dngrams zones -i interesting.txt -r roots.txt > zones.txt
+dngrams freq  -i all_subs.txt    -r roots.txt --zones zones.txt
 ```
 
 > Short/legacy spellings still work as aliases: `-i`=`-dl`/`--domain-list`,
@@ -139,6 +148,27 @@ noise (keep those with `--keep-numeric`, or disable filtering with
 labels (total candidates ≈ `K × --top-zones`); the default uses every label, at
 the cost of also sweeping rare long-tail labels.
 
+### Targeted zones (`zones` + `freq --zones`)
+
+By default `freq` takes both the zones to fill **and** the wordlist from the
+same `-i` input. The `zones` helper mode and the `freq --zones` flag let you
+split those apart:
+
+```bash
+# 1. derive target zones from a focused set of hosts (ranked, busiest first)
+dngrams zones -i interesting.txt -r roots.txt > zones.txt
+
+# 2. fill exactly those zones, but with the wordlist from the FULL corpus
+dngrams freq -i all_subs.txt -r roots.txt --zones zones.txt
+```
+
+This is useful when a small set of hosts tells you *where* to look (say, the
+subdomains that CNAME to a takeover-prone provider) but you want the *richer*
+vocabulary learned from every host you know. Zones listed in the file need not
+appear in `-i` at all — they are filled regardless. `zones` output is a plain
+list (one per line; `#` comments and blank lines are ignored on read-back), and
+a `zone<TAB>count` line is also accepted, so you can trim it by hand first.
+
 ---
 
 ## Roots / scope (`-r`)
@@ -193,11 +223,19 @@ remain valid as aliases (shown in parentheses).
 
 | Flag | Default | Description |
 |------|---------|-------------|
+| `--zones FILE` | — | fill exactly the zones in FILE (one per line); wordlist still from `-i` |
 | `--top-zones` (`-tn`, `--top-number`) | `10` | fill only the N busiest zones (`0` = all) |
 | `--top-tokens` | all | cap wordlist to the K most frequent labels |
 | `--min-label-len` | `2` | drop labels shorter than N characters |
 | `--keep-numeric` | off | keep all-numeric / dashed-IPv4 labels |
 | `--no-filter` | off | keep every label, no garbage filtering |
+
+### `zones` (emit the ranked zone list)
+
+Takes the common input/root/filter flags. Prints one zone per line, busiest
+first; `--top-zones N` caps it (default: all zones). `--no-filter` /
+`--keep-numeric` control whether zones with numeric / dashed-IPv4 labels are
+dropped as noise.
 
 ### `ngram` (pattern model)
 
