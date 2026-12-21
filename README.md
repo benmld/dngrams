@@ -95,12 +95,12 @@ Every FQDN is split into a **root** (parsed off like a TLD apex) and a
 `.` by default.
 
 ```
-app46.stratus.example.com
+app.stratus.example.com
 └───────────┘ └─────┘
   subdomain     root
 ```
 
-With `--roots stratus.example.com`, `stratus.example.com` is the root and `app46` is the
+With `--roots stratus.example.com`, `stratus.example.com` is the root and `app` is the
 subdomain part dngrams learns from and guesses. Without `--roots`, the root is
 the registrable domain found via the public-suffix list (here `example.com`).
 
@@ -184,8 +184,8 @@ stratus.example.com
 example.com
 ```
 
-Matching is longest-suffix, so `app46.stratus.example.com` resolves to the more
-specific `stratus.example.com` (subdomain part `app46`), while `sgportal.example.com`
+Matching is longest-suffix, so `app.stratus.example.com` resolves to the more
+specific `stratus.example.com` (subdomain part `app`), while `sgportal.example.com`
 falls back to `example.com`. Hosts matching no listed root fall back to normal
 registered-root parsing via the public-suffix list.
 
