@@ -17,7 +17,7 @@ tooling.
   tries a **frequency-ranked** wordlist of the labels seen in the input. The
   wordlist is drawn from the *subdomain part* only (apex/TLD labels never leak
   in) and is garbage-filtered (numeric/IP noise, non-DNS labels). This is the
-  classic `<wordlist>.apex` sweep; best for new hosts at or near the apex.
+  classic `<wordlist>.apex.tld` sweep; best for new hosts at or near the apex.
 - **`ngram`** (pattern model) — learns which labels tend to sit to the *left* of
   other labels (`dev` often precedes `iiot`), then emits ranked
   `predecessor.context.root` candidates with probabilities; best for finding
