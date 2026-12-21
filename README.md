@@ -95,14 +95,14 @@ Every FQDN is split into a **root** (parsed off like a TLD apex) and a
 `.` by default.
 
 ```
-app46.stratus.abb.com
+app46.stratus.example.com
 └───────────┘ └─────┘
   subdomain     root
 ```
 
-With `--roots stratus.abb.com`, `stratus.abb.com` is the root and `app46` is the
+With `--roots stratus.example.com`, `stratus.example.com` is the root and `app46` is the
 subdomain part dngrams learns from and guesses. Without `--roots`, the root is
-the registrable domain found via the public-suffix list (here `abb.com`).
+the registrable domain found via the public-suffix list (here `example.com`).
 
 ### ngram mode
 
@@ -180,18 +180,18 @@ per line; blank lines and `#` comments ignored; an optional leading `*.` is
 stripped:
 
 ```
-stratus.abb.com
-abb.com
+stratus.example.com
+example.com
 ```
 
-Matching is longest-suffix, so `app46.stratus.abb.com` resolves to the more
-specific `stratus.abb.com` (subdomain part `app46`), while `sgportal.abb.com`
-falls back to `abb.com`. Hosts matching no listed root fall back to normal
+Matching is longest-suffix, so `app46.stratus.example.com` resolves to the more
+specific `stratus.example.com` (subdomain part `app46`), while `sgportal.example.com`
+falls back to `example.com`. Hosts matching no listed root fall back to normal
 registered-root parsing via the public-suffix list.
 
 - In **ngram** mode, guessing happens strictly to the left of each apex.
 - In **freq** mode, the apex itself becomes an enumeration target (you *want*
-  `<label>.stratus.abb.com`).
+  `<label>.stratus.example.com`).
 
 ---
 
