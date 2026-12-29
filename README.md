@@ -7,12 +7,12 @@
 **Find more DNS records using ngrams and zone frequencies.**
 
 `dngrams` takes a list of *known* subdomains and learns their naming patterns to
-produce a focused brute-force candidate list — instead of blasting a generic
+produce a focused brute-force candidate list instead of blasting a generic
 wordlist at every zone. It has two complementary models and performs **no DNS
 lookups**; it only generates candidate names for you to resolve with your own
 tooling.
 
-- **`freq`** (zone-fill) — finds the busiest zones (those with the most known
+- **`freq`** (zone-fill) finds the busiest zones (those with the most known
   hosts beneath them) and, under each,
   tries a **frequency-ranked** wordlist of the labels seen in the input. The
   wordlist is drawn from the *subdomain part* only (apex/TLD labels never leak
@@ -32,8 +32,8 @@ fill from the labels you try** — e.g. take target zones from a handful of
 interesting hosts, but draw the wordlist from your full corpus.
 
 Root parsing is Public-Suffix-aware by default (a baked-in suffix list), and can
-be scoped to your own **roots** — a plain list of apex domains — so that each
-apex is parsed off like a TLD and only the part to its left is guessed.
+be scoped to your own **roots** which is a a plain list of apex domains that allows 
+each apex to be parsed off like a TLD and only the part to its left is guessed.
 
 ---
 
