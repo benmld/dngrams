@@ -28,7 +28,7 @@ default settings into a single output.
 
 There is also a **`zones`** helper mode that just emits the ranked zone list.
 Save/trim it and feed it back with `freq --zones` to **decouple the zones you
-fill from the labels you try** — e.g. take target zones from a handful of
+fill from the labels you try** e.g. take target zones from a handful of
 interesting hosts, but draw the wordlist from your full corpus.
 
 Root parsing is Public-Suffix-aware by default (a baked-in suffix list), and can
@@ -123,7 +123,7 @@ candidate:  portal.dev-staging.example.com
 ```
 
 > You can only learn to predict `dev` for `stage.example.com` if
-> `dev.stage.example.com` was actually observed — the model never invents
+> `dev.stage.example.com` was actually observed and the model never invents
 > relationships it hasn't seen.
 
 ### freq mode
@@ -167,7 +167,7 @@ dngrams freq -i all_subs.txt -r roots.txt --zones zones.txt
 This is useful when a small set of hosts tells you *where* to look (say, the
 subdomains that CNAME to a takeover-prone provider) but you want the *richer*
 vocabulary learned from every host you know. Zones listed in the file need not
-appear in `-i` at all — they are filled regardless. `zones` output is a plain
+appear in `-i` at all they are filled regardless. `zones` output is a plain
 list (one per line; `#` comments and blank lines are ignored on read-back), and
 a `zone<TAB>count` line is also accepted, so you can trim it by hand first.
 
